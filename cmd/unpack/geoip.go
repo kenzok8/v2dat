@@ -53,6 +53,9 @@ func unpackGeoIP(args *unpackArgs) error {
 	if len(wantTags) > 0 {
 		wantEntries = make(map[string]*v2data.GeoIP)
 		for _, tag := range wantTags {
+			// Entry tags are stored lower-cased; match filters the same way
+			// so -f CN finds the cn entry instead of erroring out.
+			tag = strings.ToLower(tag)
 			entry, ok := entries[tag]
 			if !ok {
 				return fmt.Errorf("cannot find entry %s", tag)

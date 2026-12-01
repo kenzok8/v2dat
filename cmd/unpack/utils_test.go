@@ -2,9 +2,12 @@ package unpack
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/kenzok8/v2dat/v2data"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestSplitAttrs(t *testing.T) {
@@ -72,6 +75,57 @@ func TestConvertV2DomainToText(t *testing.T) {
 
 	if err := convertV2DomainToText([]*v2data.Domain{{Type: 99, Value: "x"}}, &bytes.Buffer{}); err == nil {
 		t.Fatal("invalid domain type should error")
+	}
+}
+
+func TestUnpackGeoIPFilterCaseInsensitive(t *testing.T) {
+	list := &v2data.GeoIPList{Entry: []*v2data.GeoIP{
+		{CountryCode: "CN", Cidr: []*v2data.CIDR{{Ip: []byte{192, 168, 0, 0}, Prefix: 16}}},
+	}}
+	b, err := proto.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	dat := filepath.Join(dir, "geoip.dat")
+	if err := os.WriteFile(dat, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Entry tags are stored lower-cased, so an upper-case filter must match.
+	if err := unpackGeoIP(&unpackArgs{file: dat, filters: []string{"CN"}, outDir: dir}); err != nil {
+		t.Fatalf("unpackGeoIP(-f CN) = %v, want nil", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "geoip_cn.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "192.168.0.0/16\n" {
+		t.Fatalf("got %q, want %q", got, "192.168.0.0/16\n")
+	}
+}
+
+func TestUnpackGeoSiteFilterCaseInsensitive(t *testing.T) {
+	list := &v2data.GeoSiteList{Entry: []*v2data.GeoSite{
+		{CountryCode: "GOOGLE", Domain: []*v2data.Domain{{Type: v2data.Domain_Domain, Value: "google.com"}}},
+	}}
+	b, err := proto.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	dat := filepath.Join(dir, "geosite.dat")
+	if err := os.WriteFile(dat, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := unpackGeoSite(&unpackArgs{file: dat, filters: []string{"GOOGLE"}, outDir: dir}); err != nil {
+		t.Fatalf("unpackGeoSite(-f GOOGLE) = %v, want nil", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "geosite_GOOGLE.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "google.com\n" {
+		t.Fatalf("got %q, want %q", got, "google.com\n")
 	}
 }
 

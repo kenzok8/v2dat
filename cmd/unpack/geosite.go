@@ -71,6 +71,10 @@ func unpackGeoSite(args *unpackArgs) error {
 	if len(suffixes) > 0 {
 		for _, suffix := range suffixes {
 			tag, attrs := splitAttrs(suffix)
+			// Entry tags are stored lower-cased; match filters the same way
+			// so -f GOOGLE finds the google entry instead of erroring out.
+			// The output file keeps the original suffix as its name.
+			tag = strings.ToLower(tag)
 			entry, ok := entries[tag]
 			if !ok {
 				return fmt.Errorf("cannot find entry %s", tag)
