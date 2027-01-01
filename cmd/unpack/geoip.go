@@ -42,6 +42,11 @@ func unpackGeoIP(args *unpackArgs) error {
 	if err != nil {
 		return err
 	}
+	if len(outDir) > 0 {
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+	}
 
 	entries := make(map[string]*v2data.GeoIP)
 	var wantEntries map[string]*v2data.GeoIP

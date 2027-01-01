@@ -47,6 +47,11 @@ func unpackGeoSite(args *unpackArgs) error {
 	if err != nil {
 		return err
 	}
+	if len(outDir) > 0 {
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+	}
 
 	entries := make(map[string][]*v2data.Domain)
 	for _, geoSite := range geoSiteList.GetEntry() {

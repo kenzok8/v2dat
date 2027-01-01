@@ -147,3 +147,59 @@ func TestConvertV2CidrToText(t *testing.T) {
 		t.Fatal("invalid ip should error")
 	}
 }
+
+func TestUnpackGeoSiteAttrFilterCaseInsensitive(t *testing.T) {
+	list := &v2data.GeoSiteList{Entry: []*v2data.GeoSite{
+		{CountryCode: "GOOGLE", Domain: []*v2data.Domain{
+			{Type: v2data.Domain_Domain, Value: "ads.com", Attribute: []*v2data.Domain_Attribute{{Key: "ads"}}},
+			{Type: v2data.Domain_Domain, Value: "plain.com"},
+		}},
+	}}
+	b, err := proto.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	dat := filepath.Join(dir, "geosite.dat")
+	if err := os.WriteFile(dat, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Attr keys in the dat are lower-case; an upper-case @attr must match
+	// the same way an upper-case tag does, not silently produce an empty file.
+	if err := unpackGeoSite(&unpackArgs{file: dat, filters: []string{"GOOGLE@ADS"}, outDir: dir}); err != nil {
+		t.Fatalf("unpackGeoSite(-f GOOGLE@ADS) = %v, want nil", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "geosite_GOOGLE@ADS.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "ads.com\n" {
+		t.Fatalf("got %q, want %q", got, "ads.com\n")
+	}
+}
+
+func TestUnpackCreatesOutDir(t *testing.T) {
+	list := &v2data.GeoIPList{Entry: []*v2data.GeoIP{
+		{CountryCode: "CN", Cidr: []*v2data.CIDR{{Ip: []byte{192, 168, 0, 0}, Prefix: 16}}},
+	}}
+	b, err := proto.Marshal(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	dat := filepath.Join(dir, "geoip.dat")
+	if err := os.WriteFile(dat, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "nested", "out")
+	if err := unpackGeoIP(&unpackArgs{file: dat, outDir: out}); err != nil {
+		t.Fatalf("unpackGeoIP(-o %s) = %v, want nil", out, err)
+	}
+	got, err := os.ReadFile(filepath.Join(out, "geoip_cn.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "192.168.0.0/16\n" {
+		t.Fatalf("got %q, want %q", got, "192.168.0.0/16\n")
+	}
+}

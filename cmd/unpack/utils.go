@@ -14,7 +14,9 @@ func splitAttrs(s string) (string, map[string]struct{}) {
 	if ok {
 		m := make(map[string]struct{})
 		for _, attr := range strings.Split(attrs, "@") {
-			m[attr] = struct{}{}
+			// Attr keys in the dat are lower-case; match filters the same
+			// way tags are matched so -f google@ADS is not silently empty.
+			m[strings.ToLower(attr)] = struct{}{}
 		}
 		return tag, m
 	}
@@ -31,7 +33,7 @@ func filterAttrs(in []*v2data.Domain, attrs map[string]struct{}) []*v2data.Domai
 	for _, d := range in {
 		hasAttr := false
 		for _, attr := range d.Attribute {
-			if _, ok := attrs[attr.Key]; ok {
+			if _, ok := attrs[strings.ToLower(attr.Key)]; ok {
 				hasAttr = true
 				break
 			}
